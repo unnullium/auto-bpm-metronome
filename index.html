@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>自動BPM上昇メトロノーム</title>
+    <meta name="theme-color" content="#0f1220">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <main class="container">
+      <h1>自動BPM上昇メトロノーム</h1>
+
+      <div class="main-layout">
+        <!-- 1列目: メトロノーム -->
+        <section class="panel metronome-panel" aria-labelledby="visual-title">
+          <button id="addFavoriteBtn" type="button" class="btn btn--favorite" aria-pressed="false" title="お気に入りに追加">
+            <span class="material-icons">star_border</span>
+          </button>
+          
+          <div class="metronome-group">
+            <div class="settings-group__title">メトロノーム</div>
+            <div class="progress-container">
+              <div id="progress" class="progress-bars"></div>
+            </div>
+            <div class="viz">
+              <div class="viz__ring" id="vizRing" aria-hidden="true">
+                <div class="viz__center" aria-live="polite">
+                  <div class="viz__center-bpm" id="vizCenterBpm">80.0</div>
+                  <div class="viz__center-unit" id="vizCenterTempo">100.0%</div>
+                </div>
+              </div>
+            </div>
+            <div class="controls">
+              <div class="buttons">
+                <button id="bpmLock" type="button" class="btn btn--toggle" aria-pressed="false" title="BPMを固定 (L)">
+                  <span class="material-icons">lock_open</span>
+                </button>
+                <button id="startStopBtn" class="btn btn--primary" aria-pressed="false" title="開始/停止 (Space)">▶</button>
+                <button id="loop" type="button" class="btn btn--toggle" aria-pressed="true" title="目標到達で開始BPMへ戻る (R)">
+                  <span class="material-icons">repeat</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2列目: 基本設定とテンポ変化 -->
+        <section class="panel settings-panel" aria-labelledby="settings-title">
+          <form id="settings-form" class="settings-form">
+            <div class="settings-group">
+              <div class="settings-group__title">基本テンポ</div>
+                <div class="field field--full">
+                  <div class="basebpm" aria-label="基準BPMの調整" title="基準となるBPMを設定します。開始%と目標%はこのBPMを基準に計算されます。">
+                    <div class="basebpm__left">
+                      <button id="baseBpmMinus5" type="button" class="btn btn--small" title="基準BPMを5下げる (Shift + ←)">−5</button>
+                      <button id="baseBpmMinus1" type="button" class="btn btn--small" title="基準BPMを1下げる (←)">−</button>
+                    </div>
+                    <span id="baseBpm" class="basebpm__label">80.0</span>
+                    <div class="basebpm__right">
+                      <button id="baseBpmPlus1" type="button" class="btn btn--small" title="基準BPMを1上げる (→)">＋</button>
+                      <button id="baseBpmPlus5" type="button" class="btn btn--small" title="基準BPMを5上げる (Shift + →)">＋5</button>
+                    </div>
+                  </div>
+                </div>
+            </div>
+            
+            <div class="settings-group">
+              <div class="settings-group__title">テンポ変化</div>
+              <div class="field-row field-row--two-columns">
+                <div class="field">
+                  <label for="startBpm" title="基本テンポに対する開始時のテンポの割合（%）です。例：100%は基本テンポと同じ、120%は基本テンポの1.2倍です。">開始（%）</label>
+                  <input id="startBpm" name="startBpm" type="number" inputmode="numeric" min="10" max="300" step="1" value="100">
+                </div>
+                <div class="field">
+                  <label for="targetBpm" title="基本テンポに対する目標時のテンポの割合（%）です。開始%からこの値まで自動的に上昇します。">目標（%）</label>
+                  <input id="targetBpm" name="targetBpm" type="number" inputmode="numeric" min="10" max="300" step="1" value="140">
+                </div>
+              </div>
+              <div class="field">
+                <label for="bpmStep" title="1回の上昇幅（%）です。この値だけテンポが上がります。">ステップ（%）</label>
+                <input id="bpmStep" name="bpmStep" type="number" inputmode="numeric" min="1" max="100" step="1" value="5">
+              </div>
+              <div class="field field--full">
+                <label title="開始%と目標%を視覚的に調整できます。スライダーをドラッグして変更します。">テンポ範囲</label>
+                <div class="bpm-range" id="bpmRange" aria-label="開始%と目標%をスライドで調整" role="group" style="margin-top: 8px;">
+                  <div class="bpm-range__track"></div>
+                  <div class="bpm-range__fill" id="bpmRangeFill"></div>
+                  <button type="button" id="thumbStart" class="bpm-range__thumb" aria-label="開始BPMハンドル"></button>
+                  <button type="button" id="thumbTarget" class="bpm-range__thumb" aria-label="目標BPMハンドル"></button>
+                  <span id="bpmLabelStart" class="bpm-range__label" aria-hidden="true">100%</span>
+                  <span id="bpmLabelTarget" class="bpm-range__label" aria-hidden="true">140%</span>
+                  <span id="bpmLabelCurrent" class="bpm-range__label bpm-range__label--current" aria-hidden="true">80</span>
+                </div>
+                <div id="totalTimeDisplay" class="total-time-display" style="margin-top: 8px; font-size: 12px; color: var(--muted); text-align: center;">
+                  <!-- 合計時間がここに表示されます -->
+                </div>
+              </div>
+            </div>
+          </form>
+        </section>
+
+        <!-- 3列目: リズム設定 -->
+        <section class="panel settings-panel" aria-labelledby="rhythm-title">
+          <form class="settings-form">
+            <div class="settings-group">
+              <div class="settings-group__title">リズム設定</div>
+              <div class="field">
+                <label for="measuresPerStep" title="BPM変更までの小節数です。この小節数ごとにテンポが上昇します。">リピート</label>
+                <select id="measuresPerStep" name="measuresPerStep">
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4" selected>4</option>
+                  <option value="5">5</option>
+                  <option value="6">6</option>
+                  <option value="7">7</option>
+                  <option value="8">8</option>
+                  <option value="9">9</option>
+                  <option value="10">10</option>
+                  <option value="11">11</option>
+                  <option value="12">12</option>
+                  <option value="13">13</option>
+                  <option value="14">14</option>
+                  <option value="15">15</option>
+                  <option value="16">16</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="beatsPerMeasure" title="1小節の拍数です。4拍子なら4、3拍子なら3を選択します。">ビート</label>
+                <select id="beatsPerMeasure" name="beatsPerMeasure">
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4" selected>4</option>
+                  <option value="5">5</option>
+                  <option value="6">6</option>
+                  <option value="7">7</option>
+                  <option value="8">8</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="subdivisions" title="1拍の分割数です。4分音符なら1、8分音符なら2、16分音符なら4を選択します。">パターン</label>
+                <select id="subdivisions" name="subdivisions">
+                  <option value="1">●（1）</option>
+                  <option value="2">●●（2）</option>
+                  <option value="3">●●●（3）</option>
+                  <option value="4" selected>●●●●（4）</option>
+                  <option value="5">●●●●●（5）</option>
+                  <option value="6">●●●●●●（6）</option>
+                  <option value="7">●●●●●●●（7）</option>
+                  <option value="8">●●●●●●●●（8）</option>
+                </select>
+              </div>
+            </div>
+          </form>
+        </section>
+
+        <!-- 4列目: ミキサー -->
+        <section class="panel settings-panel" aria-labelledby="mixer-title">
+          <form class="settings-form">
+            <div class="settings-group">
+              <div class="settings-group__title">ミキサー</div>
+              <div class="field field--full">
+                <label for="volume" title="全体のボリュームを調整します。">マスター</label>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <input id="volume" name="volume" type="range" min="0" max="8" step="0.01" value="4">
+                  <span id="volumeValue" class="field__value" style="min-width: 40px; text-align: right;">4.0</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="accentVolume" title="小節の頭で鳴るアクセント音のボリュームを調整します。">アクセント</label>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <input id="accentVolume" name="accentVolume" type="range" min="0" max="1" step="0.01" value="1">
+                  <span id="accentVolumeValue" class="field__value" style="min-width: 40px; text-align: right;">1.00</span>
+                </div>
+              </div>
+              <div id="subdivisionVolumesContainer" class="subdivision-volumes-container">
+                <!-- 動的に生成されるsubdivisionボリュームスライダー -->
+              </div>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <div class="bottom-layout">
+        <section class="panel tabs-panel" aria-labelledby="tabs-title">
+          <div class="tabs" role="tablist">
+            <button id="tabFavorites" type="button" class="tabs__button tabs__button--active" role="tab" aria-selected="true" aria-controls="tabPanelFavorites">
+              お気に入り
+            </button>
+            <button id="tabPresets" type="button" class="tabs__button" role="tab" aria-selected="false" aria-controls="tabPanelPresets">
+              履歴
+            </button>
+          </div>
+          <div class="tabs__content">
+            <div id="tabPanelFavorites" class="tabs__panel tabs__panel--active" role="tabpanel" aria-labelledby="tabFavorites">
+              <div class="favorites">
+                <div class="favorites__header">お気に入り</div>
+                <div id="favoritesList" class="favorites__list" role="list"></div>
+              </div>
+            </div>
+            <div id="tabPanelPresets" class="tabs__panel" role="tabpanel" aria-labelledby="tabPresets">
+              <div class="presets">
+                <div class="presets__header">履歴（最新10件）</div>
+                <div id="presetsList" class="presets__list" role="list"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <footer class="footer">
+        <small>Web Audio API を利用。設定は自動保存されます。</small>
+      </footer>
+    </main>
+
+    <script src="./script.js"></script>
+  </body>
+  </html>
+
+
